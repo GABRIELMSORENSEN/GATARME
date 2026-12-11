@@ -1,9 +1,9 @@
 <p align="center"><img src="app/src/main/assets/logo.svg" width="96" alt="GATARME"></p>
 <h1 align="center">GATARME</h1>
 <p align="center"><strong>No seu ritmo. Na sua escala.</strong><br>Despertador Android para quem trabalha em plantões, revezamentos e mais de um emprego.</p>
-<p align="center"><a href="https://github.com/GABRIELMSORENSEN/GATARME/releases/latest">Baixar APK</a> · <a href="docs/USO.md">Como configurar</a> · <a href="docs/VALIDACAO.md">Validação e limitações</a></p>
+<p align="center"><a href="https://github.com/GABRIELMSORENSEN/GATARME/releases/latest">Baixar APK</a> · <a href="docs/USO.md">Como configurar</a> · <a href="docs/VALIDACAO-1.1.0.md">Validação e limitações</a></p>
 
-<p align="center"><img src="docs/screenshots/alarmes.png" width="260" alt="Escalas independentes"><img src="docs/screenshots/calendario.png" width="260" alt="Calendário por trabalho"></p>
+<p align="center"><img src="docs/screenshots/alarmes.png" width="260" alt="Escalas independentes"><img src="docs/screenshots/calendario.png" width="260" alt="Calendário por trabalho"><img src="docs/screenshots/evento.png" width="260" alt="Eventos anuais com notas e timer"></p>
 
 ## Feito para não remarcar todo dia
 
@@ -25,7 +25,7 @@ Os modelos cobrem escalas comuns; não existe uma lista finita de todas as conve
 
 ## Instalar
 
-1. Baixe `GATARME-v1.0.0.apk` em [Releases](https://github.com/GABRIELMSORENSEN/GATARME/releases/latest).
+1. Baixe `GATARME-v1.1.0.apk` em [Releases](https://github.com/GABRIELMSORENSEN/GATARME/releases/latest).
 2. No Android, permita a instalação por essa fonte e abra o APK. Android **8.1 ou superior**.
 3. Abra **Proteção**, conceda as permissões e use **Testar alarme em 15 segundos** com a tela bloqueada.
 4. Cadastre cada emprego em **Alarmes → Adicionar escala**. Os horários de exemplo do README não são inseridos no aparelho.
@@ -44,6 +44,17 @@ Os modelos cobrem escalas comuns; não existe uma lista finita de todas as conve
 | Cor           | Vermelho                   | Azul                       |
 
 Cada ciclo de 12×36 repete o início a cada 48 horas. As datas iniciais definem a fase de cada emprego. Dois empregos não precisam começar no mesmo dia.
+
+## Atualização 1.1.0 · Agenda e exclusão de escalas
+
+- Exclusão corrigida: confirmação dentro do app, cancelamento dos próximos alarmes e das sonecas da escala excluída.
+- Toque em qualquer dia do calendário para adicionar **nota, foto, vídeo ou timer**. Um evento pode reunir todos esses itens.
+- Eventos únicos ou anuais, com cor própria e alarme opcional. Arquivos importados continuam disponíveis offline.
+- Timer como **contagem regressiva até a data e o horário escolhidos**, com alarme independente da tela aberta quando ativado.
+- Plantões com marcadores distintos: círculo cheio inicia naquele dia; círculo vazado continua de um dia anterior; quadrado representa evento. Os detalhes mostram início e fim completos.
+- A cor segue o plantão, não o horário antecipado do despertador. Eventos de 29/02 repetem apenas em anos bissextos.
+
+Atualize instalando o APK por cima da versão anterior, sem desinstalar, para preservar seus dados. Veja a [validação da versão 1.1.0](docs/VALIDACAO-1.1.0.md).
 
 ## Atualização 1.0.1
 
@@ -65,7 +76,7 @@ Interface local HTML/CSS/JavaScript em WebView, com agendamento e reprodução n
 - `RestoreReceiver`: restaura agendamentos no boot, atualização do pacote, mudança de hora/fuso e concessão da permissão.
 - `Store`: dados e mídia em armazenamento protegido do dispositivo, acessível no boot antes do primeiro desbloqueio. Sem backup automático na nuvem.
 
-A soneca não muda a data dos próximos plantões. Recorrências seguem o horário local em mudanças de horário de verão. Ciclos de dias têm duração máxima configurável de 168 horas por plantão; ciclos livres aceitam até 365 unidades de trabalho/folga (plantão contínuo em horas limitado a 168 h); sequências até 366 posições; até 50 escalas por instalação.
+A soneca não muda a data dos próximos plantões. Recorrências seguem o horário local em mudanças de horário de verão. Ciclos de dias têm duração máxima configurável de 168 horas por plantão; ciclos livres aceitam até 365 unidades de trabalho/folga (plantão contínuo em horas limitado a 168 h); sequências até 366 posições; até 50 escalas e 1.000 eventos por instalação.
 
 ## Compilar e testar
 

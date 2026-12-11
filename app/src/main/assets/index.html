@@ -31,7 +31,15 @@
       </button>
     </nav>
     <dialog id="editor"><div id="form"></div></dialog>
+    <dialog id="dayDialog" aria-label="Agenda do dia"><div id="dayContent"></div></dialog>
+    <dialog id="eventEditor" aria-label="Editar evento"><div id="eventForm"></div></dialog>
+    <dialog id="confirmation" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle"></h2><p id="confirmText"></p>
+      <button class="primary" id="confirmDelete">Excluir</button>
+      <button class="secondary" onclick="$('#confirmation').close()" autofocus>Cancelar</button>
+    </dialog>
     <div id="toast" role="status"></div>
     <script src="app.js"></script>
+    <script src="agenda.js"></script>
   </body>
 </html>

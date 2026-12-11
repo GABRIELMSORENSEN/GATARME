@@ -69,8 +69,7 @@ public class MainActivity extends Activity {
               if (p.startsWith("media/")) {
                 String name = p.substring(6);
                 File f = new File(Store.ctx(MainActivity.this).getFilesDir(), name);
-                String type = name.endsWith(".mp4") ? "video/mp4" : "image/*";
-                return new WebResourceResponse(type, null, new FileInputStream(f));
+                return MediaResponse.open(f, r.getRequestHeaders());
               }
               return new WebResourceResponse(
                   p.endsWith(".js")
@@ -98,8 +97,7 @@ public class MainActivity extends Activity {
   protected void onResume() {
     super.onResume();
     visible = true;
-    if (!AlarmService.current.isEmpty())
-      startActivity(new Intent(this, RingActivity.class));
+    if (!AlarmService.current.isEmpty()) startActivity(new Intent(this, RingActivity.class));
     if (web != null) web.evaluateJavascript("window.refresh&&refresh()", null);
   }
 
@@ -151,6 +149,15 @@ public class MainActivity extends Activity {
                   ? Store.schedule(j).next(System.currentTimeMillis(), ZoneId.systemDefault())
                   : 0);
         }
+        JSONArray events = Store.events(MainActivity.this);
+        for (int i = 0; i < events.length(); i++) {
+          JSONObject event = events.getJSONObject(i);
+          long occurrence =
+              Store.schedule(event).next(System.currentTimeMillis(), ZoneId.systemDefault());
+          event.put("occurrence", occurrence);
+          event.put("next", Store.audible(event) ? occurrence : 0);
+        }
+        d.put("events", events);
         return d.toString();
       } catch (Exception e) {
         return "{}";
@@ -171,16 +178,31 @@ public class MainActivity extends Activity {
     public String calendar(String month) {
       try {
         LocalDate first = LocalDate.parse(month + "-01");
-        JSONArray out = new JSONArray(), jobs = Store.jobs(MainActivity.this);
+        JSONArray out = new JSONArray(),
+            jobs = Store.jobs(MainActivity.this),
+            events = Store.events(MainActivity.this);
         for (int day = 1; day <= first.lengthOfMonth(); day++) {
           LocalDate date = first.withDayOfMonth(day);
           JSONObject cell = new JSONObject().put("date", date.toString());
           JSONArray ids = new JSONArray();
+          JSONArray shifts = new JSONArray(), eventIds = new JSONArray();
           for (int i = 0; i < jobs.length(); i++) {
             JSONObject j = jobs.getJSONObject(i);
-            if (Store.schedule(j).covers(date)) ids.put(j.getString("id"));
+            java.util.List<LocalDateTime[]> intervals = Store.schedule(j).intervals(date);
+            if (!intervals.isEmpty()) ids.put(j.getString("id"));
+            for (LocalDateTime[] interval : intervals)
+              shifts.put(
+                  new JSONObject()
+                      .put("id", j.getString("id"))
+                      .put("start", interval[0].toString())
+                      .put("end", interval[1].toString())
+                      .put("continuation", interval[0].toLocalDate().isBefore(date)));
           }
-          out.put(cell.put("jobs", ids));
+          for (int i = 0; i < events.length(); i++) {
+            JSONObject event = events.getJSONObject(i);
+            if (Store.schedule(event).covers(date)) eventIds.put(event.getString("id"));
+          }
+          out.put(cell.put("jobs", ids).put("shifts", shifts).put("events", eventIds));
         }
         return out.toString();
       } catch (Exception e) {
@@ -234,8 +256,10 @@ public class MainActivity extends Activity {
                           Uri.parse("package:" + getPackageName()));
                   break;
                 case "overlay":
-                  i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                      Uri.parse("package:" + getPackageName()));
+                  i =
+                      new Intent(
+                          Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                          Uri.parse("package:" + getPackageName()));
                   break;
                 case "battery":
                   i =
@@ -305,8 +329,15 @@ public class MainActivity extends Activity {
             () -> {
               File target = null;
               try {
+                String mime = getContentResolver().getType(uri);
+                String extension =
+                    mime == null ? null : MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
                 String ext =
-                    kind.equals("audio") ? ".audio" : kind.equals("video") ? ".mp4" : ".image";
+                    extension != null && extension.matches("[a-zA-Z0-9]{1,12}")
+                        ? "." + extension
+                        : kind.equals("audio")
+                            ? ".audio"
+                            : kind.equals("video") ? ".mp4" : ".image";
                 String name = "media_" + java.util.UUID.randomUUID() + ext;
                 target = new File(Store.ctx(this).getFilesDir(), name);
                 try (InputStream in = getContentResolver().openInputStream(uri);

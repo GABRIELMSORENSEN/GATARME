@@ -11,7 +11,7 @@ const $ = (s) => document.querySelector(s),
           "'": "&#39;",
         })[c],
     );
-let data = { jobs: [], theme: {}, status: {} },
+let data = { jobs: [], events: [], theme: {}, status: {} },
   page = "alarms",
   draft = null,
   month = new Date(),
@@ -58,6 +58,14 @@ function time(t) {
   return fmt(t);
 }
 function toast(s) {
+  const modal = [...document.querySelectorAll("dialog[open]")].at(-1);
+  if (modal) {
+    let feedback = modal.querySelector(".feedback");
+    if (!feedback) { feedback = document.createElement("div"); feedback.className = "feedback"; feedback.setAttribute("role", "status"); modal.append(feedback); }
+    feedback.textContent = s;
+    setTimeout(() => feedback.remove(), 5000);
+    return;
+  }
   $("#toast").textContent = s;
   $("#toast").style.display = "block";
   setTimeout(() => ($("#toast").style.display = "none"), 4200);
@@ -68,10 +76,11 @@ function refresh() {
       data = JSON.parse(Native.state());
     } catch (e) {}
   data.jobs ??= [];
+  data.events ??= [];
   data.theme ??= {};
   data.status ??= {};
   theme();
-  if (!$("#editor").open) render();
+  if (!document.querySelector("dialog[open]")) render();
 }
 function theme() {
   for (const k of ["bg", "panel", "accent", "text", "muted"])
@@ -79,7 +88,7 @@ function theme() {
       document.documentElement.style.setProperty("--" + k, data.theme[k]);
 }
 function save() {
-  const out = { jobs: data.jobs, theme: data.theme };
+  const out = { jobs: data.jobs, events: data.events, theme: data.theme };
   let result = Native.save(JSON.stringify(out));
   if (result !== "ok") {
     toast(result);
@@ -282,7 +291,7 @@ function saveEditor() {
     j.youtube = yt;
     let jobs = data.jobs.filter((x) => x.id !== j.id);
     jobs.push(j);
-    let result = Native.save(JSON.stringify({ jobs, theme: data.theme }));
+    let result = Native.save(JSON.stringify({ jobs, events: data.events, theme: data.theme }));
     if (result !== "ok") throw Error(result);
     closeEditor();
     toast("Escala salva. Os próximos plantões serão automáticos.");
@@ -291,12 +300,18 @@ function saveEditor() {
   }
 }
 function removeJob() {
-  if (confirm("Excluir esta escala e todos os seus próximos alarmes?")) {
-    data.jobs = data.jobs.filter((j) => j.id !== draft.id);
-    if (save()) closeEditor();
-  }
+  const id = draft.id;
+  askDelete("Excluir esta escala?", "Todos os próximos alarmes e sonecas deste trabalho serão cancelados.", () => {
+    const jobs = data.jobs.filter(j => j.id !== id);
+    const result = Native.save(JSON.stringify({jobs, events:data.events, theme:data.theme}));
+    if (result !== "ok") { toast(result); return false; }
+    closeEditor();
+    toast("Escala excluída e alarmes cancelados.");
+    return true;
+  });
 }
 function onMedia(o) {
+  if (eventDraft && $("#eventEditor").open) { eventMedia(o); return; }
   if (!draft) {
     toast("Arquivo importado. Abra uma escala para associá-lo.");
     return;
@@ -319,33 +334,6 @@ function onYoutube(o) {
     $("#youtube").value = o.id;
     toast("Vídeo selecionado. Salve a escala.");
   }
-}
-function calendar() {
-  let m = dateISO(new Date(month.getFullYear(), month.getMonth(), 1)).slice(
-      0,
-      7,
-    ),
-    cells = JSON.parse(Native.calendar(m));
-  let first =
-    (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
-  return `<div class="eyebrow">UM OLHAR PARA O MÊS</div><h1>Seu calendário.</h1><p>Cada cor, um trabalho. Dias com dois pontos têm plantões dos dois empregos.</p><div class="row calendar-head"><button aria-label="Mês anterior" onclick="moveMonth(-1)">‹</button><h2 style="margin:0;text-transform:capitalize">${month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</h2><button aria-label="Próximo mês" onclick="moveMonth(1)">›</button></div><div class="grid">${names.map((n) => `<div class="weekday">${n}</div>`).join("")}${"<div></div>".repeat(first)}${cells.map((c) => `<button class="day ${c.date === dateISO(new Date()) ? "today" : ""}" onclick="day('${c.date}')">${+c.date.slice(-2)}<div class="marks">${c.jobs.map((id) => `<i class="mark" style="background:${esc(data.jobs.find((j) => j.id === id)?.color)}"></i>`).join("")}</div></button>`).join("")}</div><div class="legend">${data.jobs.map((j) => `<span style="--job:${esc(j.color)}"><i class="dot"></i>${esc(j.name)}${j.enabled ? "" : " (alarme pausado)"}</span>`).join("")}</div><div class="hint">O calendário mostra também a continuação de plantões que atravessam a meia-noite. Toque em um dia para ver os trabalhos.</div><div id="dayDetail"></div>${!data.jobs.length ? '<button class="primary" onclick="edit()">Adicionar primeiro trabalho</button>' : ""}`;
-}
-function moveMonth(n) {
-  month = new Date(month.getFullYear(), month.getMonth() + n, 1);
-  render();
-}
-function day(d) {
-  let c = JSON.parse(Native.calendar(d.slice(0, 7))).find((c) => c.date === d);
-  $("#dayDetail").innerHTML = `<h2>${d.split("-").reverse().join("/")}</h2>${
-    c.jobs.length
-      ? c.jobs
-          .map((id) => {
-            let j = data.jobs.find((j) => j.id === id);
-            return `<div class="card job" style="--job:${esc(j.color)}"><h3>${esc(j.name)}</h3><p>${esc(describe(j))}</p><button class="tiny" onclick="edit('${j.id}')">Editar escala ?</button></div>`;
-          })
-          .join("")
-      : '<div class="card">Dia livre de plantões cadastrados.</div>'
-  }`;
 }
 function appearance() {
   return `<div class="eyebrow">COM A SUA IDENTIDADE</div><h1>Faça do seu jeito.</h1><p>Preto e vermelho por essência. Todas as cores podem mudar com você.</p><div class="preview"><span class="eyebrow" style="color:white">SEU PRÓXIMO COMEÇO</span><strong>06:00</strong><span>GATARME</span></div><h2>Escolha sua energia</h2><div class="swatches">${["#ff304f", "#b18aff", "#55b8ff", "#43d9a3", "#ffad42", "#e65ba6"].map((c) => `<button aria-label="Cor ${c}" class="swatch" style="background:${c}" onclick="setColor('accent','${c}')"></button>`).join("")}</div><div class="card">${[
@@ -408,10 +396,13 @@ function settings() {
       s.dnd,
     ],
   ];
-  return `<div class="eyebrow">PRONTO PARA DESPERTAR</div><h1>Proteja sua rotina.</h1><p>Autorize as funções abaixo e faça um teste com a tela bloqueada.</p><div class="card">${rows.map(([k, n, d, ok]) => `<div class="permission ${ok ? "ok" : ""}"><span class="indicator">${ok ? "✓" : "!"}</span><div class="info"><h3 style="font-size:14px">${n}</h3><div class="sub">${d}</div></div><button onclick="Native.permission('${k}')">${ok ? "Ajustar" : "Permitir"}</button></div>`).join("")}</div><button class="primary" onclick="Native.test()">◷ Testar alarme em 15 segundos</button><div class="hint warning">No Samsung: Ajustes → Assistência do aparelho → Bateria → Limites de uso em segundo plano → Aplicativos nunca suspensos. Adicione o GATARME.<br><br>Nenhum app toca com o celular desligado, sem bateria ou após “Forçar parada”. Se isso ocorrer, abra o GATARME novamente. Depois de reiniciar, os alarmes são restaurados automaticamente.</div><button class="secondary" onclick="Native.permission('app')">Abrir configurações do GATARME</button><details><summary>Última atividade do alarme</summary><p style="overflow-wrap:anywhere">${esc(s.event)}</p></details><div class="section"><h2>Privacidade, por padrão.</h2><p>Escalas e arquivos ficam neste aparelho. Sem conta, anúncios ou rastreamento próprio. Somente o YouTube usa a internet quando você abre a seleção ou reproduz um vídeo.</p><div class="sub">GATARME 1.0.1 · Feito para jornadas reais.</div></div>`;
+  return `<div class="eyebrow">PRONTO PARA DESPERTAR</div><h1>Proteja sua rotina.</h1><p>Autorize as funções abaixo e faça um teste com a tela bloqueada.</p><div class="card">${rows.map(([k, n, d, ok]) => `<div class="permission ${ok ? "ok" : ""}"><span class="indicator">${ok ? "✓" : "!"}</span><div class="info"><h3 style="font-size:14px">${n}</h3><div class="sub">${d}</div></div><button onclick="Native.permission('${k}')">${ok ? "Ajustar" : "Permitir"}</button></div>`).join("")}</div><button class="primary" onclick="Native.test()">◷ Testar alarme em 15 segundos</button><div class="hint warning">No Samsung: Ajustes → Assistência do aparelho → Bateria → Limites de uso em segundo plano → Aplicativos nunca suspensos. Adicione o GATARME.<br><br>Nenhum app toca com o celular desligado, sem bateria ou após “Forçar parada”. Se isso ocorrer, abra o GATARME novamente. Depois de reiniciar, os alarmes são restaurados automaticamente.</div><button class="secondary" onclick="Native.permission('app')">Abrir configurações do GATARME</button><details><summary>Última atividade do alarme</summary><p style="overflow-wrap:anywhere">${esc(s.event)}</p></details><div class="section"><h2>Privacidade, por padrão.</h2><p>Escalas e arquivos ficam neste aparelho. Sem conta, anúncios ou rastreamento próprio. Somente o YouTube usa a internet quando você abre a seleção ou reproduz um vídeo.</p><div class="sub">GATARME 1.1.0 · Feito para jornadas reais.</div></div>`;
 }
 function goBack() {
-  if ($("#editor").open) closeEditor();
+  if ($("#confirmation").open) $("#confirmation").close();
+  else if ($("#eventEditor").open) closeEvent();
+  else if ($("#editor").open) closeEditor();
+  else if ($("#dayDialog").open) closeDay();
   else tab("alarms");
 }
-refresh();
+document.addEventListener("DOMContentLoaded", refresh);

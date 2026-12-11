@@ -13,6 +13,33 @@ public class AlarmService extends Service {
   public static String current = "";
   static AlarmService instance;
 
+  public static void reconcile(Context context) {
+    new Handler(Looper.getMainLooper())
+        .post(
+            () -> {
+              AlarmService service = instance;
+              if (service == null) return;
+              service.queue.removeIf(
+                  id -> {
+                    JSONObject entry = Store.job(context, id);
+                    return !"test".equals(id) && (entry == null || !Store.audible(entry));
+                  });
+              if (!service.queue.contains(current)) {
+                service.stopSound();
+                current = "";
+                Store.prefs(context).edit().remove("ringing").apply();
+                if (service.queue.isEmpty()) {
+                  service.sendBroadcast(
+                      new Intent("com.gatarme.UPDATE").setPackage(service.getPackageName()));
+                  service.stopSelf();
+                } else {
+                  service.onStartCommand(
+                      new Intent().putExtra("id", service.queue.iterator().next()), 0, 0);
+                }
+              }
+            });
+  }
+
   public static void backup(boolean audible) {
     AlarmService s = instance;
     if (s != null && s.player != null)
@@ -93,7 +120,10 @@ public class AlarmService extends Service {
         new Notification.Builder(this, CHANNEL)
             .setSmallIcon(com.gatarme.app.R.drawable.ic_notification)
             .setContentTitle(name)
-            .setContentText("Seu plantão está chegando · toque para abrir")
+            .setContentText(
+                j != null && "event".equals(j.optString("kind"))
+                    ? "Lembrete da agenda · toque para abrir"
+                    : "Seu plantão está chegando · toque para abrir")
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)

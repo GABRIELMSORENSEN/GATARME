@@ -47,10 +47,13 @@ public final class Scheduler {
 
   public static void one(Context c, JSONObject j) {
     try {
-      if (j.optBoolean("enabled", true)) {
+      if (Store.audible(j)) {
         long next =
             Store.schedule(j).next(System.currentTimeMillis() + 1000, ZoneId.systemDefault());
         if (next > 0) at(c, j.getString("id"), next, false);
+        else manager(c).cancel(pending(c, j.getString("id"), false));
+      } else {
+        cancel(c, j.getString("id"));
       }
     } catch (Exception e) {
       Store.event(c, "Falha no agendamento: " + e.getMessage());
@@ -58,13 +61,12 @@ public final class Scheduler {
   }
 
   public static void all(Context c) {
-    JSONArray a = Store.jobs(c);
+    JSONArray a = Store.entries(c);
     for (int i = 0; i < a.length(); i++) {
       JSONObject j = a.optJSONObject(i);
       one(c, j);
       long sn = Store.prefs(c).getLong("snooze_" + j.optString("id"), 0);
-      if (sn > System.currentTimeMillis() && j.optBoolean("enabled", true))
-        at(c, j.optString("id"), sn, true);
+      if (sn > System.currentTimeMillis() && Store.audible(j)) at(c, j.optString("id"), sn, true);
     }
   }
 }

@@ -40,3 +40,30 @@ Cada ponto representa a cor de um trabalho. Plantões noturnos podem aparecer ta
 - Faça o teste em 15 segundos, bloqueie a tela, confira o som e desligue o toque.
 
 Não use “Forçar parada”. Se usar, reabra o GATARME. Desinstalar ou limpar os dados apaga escalas e mídias importadas. O aplicativo não restaura dados pela nuvem.
+
+
+## Agenda: notas, fotos, vídeos e timers (1.1.0)
+
+1. Abra **Calendário** e toque na data desejada.
+2. Escolha **Nota**, **Foto**, **Vídeo** ou **Timer**. Todos abrem o mesmo evento e podem ser combinados.
+3. Preencha título, data e horário. Escolha **Uma vez** ou **Todo ano**.
+4. Escreva sua nota e, se quiser, importe foto, vídeo e som pelo seletor do Android (até 200 MB por arquivo).
+5. Marque **Tocar alarme no horário** para receber o lembrete mesmo com o app fechado. Sem essa opção, o evento é apenas uma anotação.
+6. Marque **Timer** para mostrar a contagem regressiva na agenda. Para tocar quando acabar, marque também o alarme.
+7. Toque em **Salvar evento**. Para editar ou excluir, abra o dia e use **Editar** no cartão do evento.
+
+Os eventos anuais repetem no mesmo dia e mês a partir da data inicial. 29 de fevereiro fica restrito a anos bissextos. Eventos únicos permanecem como histórico depois do horário, sem repetir o alarme. Notas sem alarme também podem ser guardadas em datas passadas.
+
+Fotos e vídeos ficam visíveis no cartão do dia. No alarme, o vídeo é usado como fundo se houver; caso contrário, a foto. O áudio do alarme é separado do vídeo. Arquivos ficam no armazenamento do app: desinstalar ou limpar os dados também remove sua agenda e suas mídias.
+
+### Como ler as cores dos plantões
+
+- **Círculo cheio:** um plantão daquele trabalho começa neste dia.
+- **Círculo vazado:** o plantão começou antes e ainda ocupa parte deste dia.
+- **Quadrado:** evento da agenda, usando a cor escolhida no evento.
+
+Toque no dia para conferir as datas e horários completos de início e término. Se um plantão acabar exatamente à meia-noite, o dia seguinte não recebe sua marca. Alarmes antecipados não mudam a cor para o dia anterior. Escalas pausadas continuam visíveis como jornada, com a indicação de alarme pausado.
+
+### Excluir uma escala
+
+Em **Alarmes → Editar → Excluir esta escala**, confirme **Excluir** na caixa do próprio app. Os próximos alarmes e sonecas desse trabalho são cancelados; os outros trabalhos e a agenda permanecem. **Cancelar** mantém a escala intacta.

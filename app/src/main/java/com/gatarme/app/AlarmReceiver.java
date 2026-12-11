@@ -8,7 +8,7 @@ public class AlarmReceiver extends BroadcastReceiver {
     String id = i.getStringExtra("id");
     JSONObject j = Store.job(c, id);
     if (j == null && !"test".equals(id)) return;
-    if (j != null && !j.optBoolean("enabled", true)) return;
+    if (j != null && !Store.audible(j)) return;
     if (j != null && !i.getBooleanExtra("snooze", false)) Scheduler.one(c, j);
     if (i.getBooleanExtra("snooze", false)) Store.prefs(c).edit().remove("snooze_" + id).apply();
     Store.event(c, "DISPARO " + id);

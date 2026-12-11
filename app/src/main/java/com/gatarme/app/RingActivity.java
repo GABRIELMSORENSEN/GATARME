@@ -181,7 +181,13 @@ public class RingActivity extends Activity {
     LinearLayout.LayoutParams stopParams = new LinearLayout.LayoutParams(-1, dp(80));
     stopParams.topMargin = dp(16);
     content.addView(stop, stopParams);
-    text(content, "Sua escala continua ativa para os próximos dias.", 13, 0xffdddddd);
+    String reminderInfo =
+        "event".equals(j.optString("kind"))
+            ? ("yearly".equals(j.optString("mode"))
+                ? "O próximo lembrete anual continua agendado."
+                : "Este evento toca uma vez. A anotação fica na agenda.")
+            : "Sua escala continua ativa para os próximos dias.";
+    text(content, reminderInfo, 13, 0xffdddddd);
     frame.setOnApplyWindowInsetsListener(
         (v, i) -> {
           v.setPadding(

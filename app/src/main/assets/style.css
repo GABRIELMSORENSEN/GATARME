@@ -298,10 +298,42 @@ nav .active {
   margin-top: 6px;
 }
 .mark {
+  --mark: var(--accent);
+  display: inline-block;
+  background: var(--mark);
+  border: 1.5px solid var(--mark);
   width: 7px;
   height: 7px;
   border-radius: 50%;
 }
+.mark.continued { background: transparent; }
+.mark.event-mark { border-radius: 1px; }
+.marker-key { display:flex; flex-wrap:wrap; gap:10px 16px; }
+.marker-key p { margin:0; font-size:12px; }
+.marker-key .mark { margin-right:5px; width:9px; height:9px; }
+.calendar-head h2 { margin:0; text-transform:capitalize; text-align:center; }
+.day-title { margin:8px 0 12px; }
+.quick-add { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.quick-add button { background:var(--panel); border:1px solid #ffffff20; color:var(--accent); border-radius:16px; padding:14px 4px; font-size:25px; }
+.quick-add span { display:block; margin-top:6px; color:var(--text); font-size:12px; }
+.shift-label { color:var(--job); margin-bottom:10px; letter-spacing:1px; }
+.shift-hours { color:var(--text); margin:10px 0; }
+.compact { padding:16px 8px; }
+.event-note { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text); }
+.event-media { display:block; max-height:340px; width:100%; object-fit:contain; border-radius:12px; background:#000; margin-top:14px; }
+.event-summary { width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--panel); color:var(--text); border:1px solid #ffffff12; border-left:3px solid var(--job); padding:18px; border-radius:18px; text-align:left; margin:8px 0; }
+.event-summary small { display:block; margin-top:6px; color:var(--muted); }
+.event-summary strong, .event-card h3, .attachment span { overflow-wrap:anywhere; }
+.countdown { font-variant-numeric:tabular-nums; background:#ffffff08; padding:12px; border-radius:12px; margin-top:14px; color:var(--job); }
+.check-row { display:flex; gap:10px; align-items:center; color:var(--text); font-size:14px; line-height:1.5; }
+.check-row input { accent-color:var(--accent); width:20px; height:20px; flex-shrink:0; }
+.attachment { display:flex; gap:12px; align-items:center; justify-content:space-between; border-bottom:1px solid #ffffff16; padding:10px 0; font-size:12px; }
+.attachment span { min-width:0; }
+.feedback { position:sticky; bottom:0; border:1px solid #ffffff25; background:#303038; color:#fff; padding:14px; margin-top:12px; border-radius:12px; font-size:13px; }
+#confirmation { max-width:420px; margin:auto; border-radius:24px; }
+dialog h1 { font-size:28px; }
+textarea:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media (max-width:360px) { main {padding:12px 14px;} dialog {padding:20px 14px;} .calendar-head h2 {font-size:16px;} }
 .legend {
   display: flex;
   gap: 15px;

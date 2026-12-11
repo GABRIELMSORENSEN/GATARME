@@ -96,6 +96,85 @@ public class ScheduleTest {
     check(
         a.next(at("2026-09-15T06:00"), zone) == at("2026-09-16T18:00"),
         "rotating day and night shifts");
+    // Two independent 12x36 jobs across month/year boundaries: exact start and continuation.
+    a = job();
+    a.anchor = LocalDate.of(2026, 12, 30);
+    a.start = LocalTime.of(19, 0);
+    b = job();
+    b.anchor = LocalDate.of(2026, 12, 31);
+    check(
+        a.intervals(LocalDate.of(2026, 12, 30))
+            .get(0)[0]
+            .equals(LocalDateTime.parse("2026-12-30T19:00")),
+        "night starts on anchor");
+    check(
+        a.intervals(LocalDate.of(2026, 12, 31))
+            .get(0)[1]
+            .equals(LocalDateTime.parse("2026-12-31T07:00")),
+        "continuation ends next morning");
+    check(
+        a.covers(LocalDate.of(2026, 12, 31)) && b.covers(LocalDate.of(2026, 12, 31)),
+        "both work colors on overlap day");
+    check(
+        a.starts(LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 31)).isEmpty(),
+        "continuation not new shift");
+    check(
+        a.starts(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 1)).size() == 1,
+        "cycle crosses year");
+    a.offsets = Arrays.asList(-1440);
+    check(!a.covers(LocalDate.of(2026, 12, 29)), "alarm advance does not color previous day");
+    a.skip.add(LocalDate.of(2026, 12, 30));
+    check(!a.covers(LocalDate.of(2026, 12, 31)), "skipped night has no continuation");
+    a = job();
+    a.start = LocalTime.NOON;
+    check(!a.covers(a.anchor.plusDays(1)), "midnight end excludes following date");
+    a.mode = "weekly";
+    a.weekdays = new HashSet<>(Arrays.asList(2));
+    a.dayTimes.put(2, LocalTime.of(19, 0));
+    check(
+        a.intervals(a.anchor.plusDays(1)).get(0)[0].getHour() == 19,
+        "weekly override colors overnight correctly");
+    // Compare calendar intervals with an independently expanded timeline for every preset.
+    for (int[] p : new int[][] {{12, 36}, {12, 24}, {24, 48}, {24, 72}, {48, 96}, {168, 12}}) {
+      a = job();
+      a.work = p[0];
+      a.rest = p[1];
+      a.start = LocalTime.of(19, 0);
+      for (int day = 0; day < 100; day++) {
+        LocalDate date = a.anchor.plusDays(day);
+        int expected = 0;
+        for (LocalDateTime t = a.anchor.atTime(a.start);
+            t.isBefore(date.plusDays(1).atStartOfDay());
+            t = t.plusHours(p[0] + p[1]))
+          if (t.plusHours(p[0]).isAfter(date.atStartOfDay())) expected++;
+        check(a.intervals(date).size() == expected, "calendar matches independent shift timeline");
+        check(a.covers(date) == (expected > 0), "calendar covers agrees with intervals");
+      }
+    }
+    a = job();
+    a.mode = "once";
+    a.offsets = Arrays.asList(0);
+    check(a.next(at("2026-09-15T06:59"), zone) == at("2026-09-15T07:00"), "one-time reminder");
+    check(a.next(at("2026-09-15T07:00"), zone) == 0, "one-time does not repeat");
+    check(a.covers(a.anchor) && !a.covers(a.anchor.plusDays(1)), "event only on its date");
+    a.anchor = LocalDate.of(2040, 1, 1);
+    check(
+        a.next(at("2026-12-11T00:00"), zone) == at("2040-01-01T07:00"),
+        "far-future event schedules");
+    a.mode = "yearly";
+    a.anchor = LocalDate.of(2020, 12, 31);
+    check(
+        a.next(at("2026-12-31T07:00"), zone) == at("2027-12-31T07:00"),
+        "annual re-arms following year");
+    check(
+        a.covers(LocalDate.of(2027, 12, 31)) && !a.covers(LocalDate.of(2019, 12, 31)),
+        "annual respects anchor");
+    a.anchor = LocalDate.of(2096, 2, 29);
+    check(
+        a.next(at("2096-02-29T07:00"), zone) == at("2104-02-29T07:00"),
+        "Feb29 across nonleap century");
+    check(!a.covers(LocalDate.of(2100, 2, 28)), "Feb29 never silently moved");
+    check(a.covers(LocalDate.of(2104, 2, 29)), "Feb29 leap-year calendar");
     System.out.println("PASS: " + count + " recurrence assertions");
   }
 }

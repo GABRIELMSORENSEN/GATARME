@@ -19,6 +19,20 @@ public final class Schedule {
   public List<LocalDateTime> starts(LocalDate from, LocalDate to) {
     List<LocalDateTime> out = new ArrayList<>();
     LocalDate first = from.isBefore(anchor) ? anchor : from;
+    if (mode.equals("once") || mode.equals("yearly")) {
+      if (mode.equals("once")) {
+        if (!anchor.isBefore(from) && !anchor.isAfter(to)) out.add(anchor.atTime(start));
+      } else {
+        MonthDay anniversary = MonthDay.from(anchor);
+        for (int year = first.getYear(); year <= to.getYear(); year++) {
+          // February 29 remains February 29; never silently move the event.
+          if (!anniversary.isValidYear(year)) continue;
+          LocalDate date = anniversary.atYear(year);
+          if (!date.isBefore(first) && !date.isAfter(to)) out.add(date.atTime(start));
+        }
+      }
+      return out;
+    }
     if (mode.equals("hours")) {
       LocalDateTime origin = anchor.atTime(start);
       long cycle = work + rest;
@@ -50,7 +64,9 @@ public final class Schedule {
   public long next(long after, ZoneId zone) {
     LocalDate today = Instant.ofEpochMilli(after).atZone(zone).toLocalDate();
     long best = Long.MAX_VALUE;
-    for (LocalDateTime shift : starts(today.minusDays(8), today.plusDays(740)))
+    LocalDate horizon = mode.equals("yearly") ? today.plusYears(8) : today.plusDays(740);
+    if (anchor.isAfter(horizon)) horizon = anchor.plusYears(mode.equals("yearly") ? 8 : 0);
+    for (LocalDateTime shift : starts(today.minusDays(8), horizon))
       for (int offset : offsets) {
         long candidate = shift.plusMinutes(offset).atZone(zone).toInstant().toEpochMilli();
         if (candidate > after && candidate < best) best = candidate;
@@ -59,10 +75,22 @@ public final class Schedule {
   }
 
   public boolean covers(LocalDate date) {
+    if (mode.equals("once") || mode.equals("yearly")) return !starts(date, date).isEmpty();
     for (LocalDateTime t : starts(date.minusDays(8), date))
       if (t.isBefore(date.plusDays(1).atStartOfDay())
           && t.plusHours(mode.equals("hours") ? work : duration).isAfter(date.atStartOfDay()))
         return true;
     return false;
+  }
+
+  /** Actual shift intervals touching this day, including an explicit continuation marker. */
+  public List<LocalDateTime[]> intervals(LocalDate date) {
+    List<LocalDateTime[]> result = new ArrayList<>();
+    for (LocalDateTime begin : starts(date.minusDays(8), date)) {
+      LocalDateTime end = begin.plusHours(mode.equals("hours") ? work : duration);
+      if (begin.isBefore(date.plusDays(1).atStartOfDay()) && end.isAfter(date.atStartOfDay()))
+        result.add(new LocalDateTime[] {begin, end});
+    }
+    return result;
   }
 }

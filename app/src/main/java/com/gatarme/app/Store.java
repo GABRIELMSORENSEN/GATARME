@@ -27,10 +27,27 @@ public final class Store {
   }
 
   public static JSONObject job(Context c, String id) {
-    JSONArray a = jobs(c);
+    JSONArray a = entries(c);
     for (int i = 0; i < a.length(); i++)
       if (a.optJSONObject(i).optString("id").equals(id)) return a.optJSONObject(i);
     return null;
+  }
+
+  public static JSONArray events(Context c) {
+    JSONArray events = data(c).optJSONArray("events");
+    return events == null ? new JSONArray() : events;
+  }
+
+  public static JSONArray entries(Context c) {
+    JSONArray all = new JSONArray();
+    for (JSONArray list : new JSONArray[] {jobs(c), events(c)})
+      for (int i = 0; i < list.length(); i++) all.put(list.optJSONObject(i));
+    return all;
+  }
+
+  public static boolean audible(JSONObject entry) {
+    return entry.optBoolean("enabled", true)
+        && (!"event".equals(entry.optString("kind")) || entry.optBoolean("reminder", false));
   }
 
   public static Schedule schedule(JSONObject j) throws Exception {
@@ -38,6 +55,21 @@ public final class Store {
     s.mode = j.getString("mode");
     s.anchor = LocalDate.parse(j.getString("anchor"));
     s.start = LocalTime.parse(j.getString("start"));
+    if ("event".equals(j.optString("kind"))) {
+      if (!Arrays.asList("once", "yearly").contains(s.mode))
+        throw new Exception("Repetição do evento inválida");
+      if (j.optString("note").length() > 4000 || j.optString("name").length() > 100)
+        throw new Exception("Texto do evento muito longo");
+      for (String key : new String[] {"photo", "video", "audio", "background"}) {
+        String file = j.optString(key);
+        if (!file.isEmpty() && !file.matches("media_[a-zA-Z0-9_-]+\\.[a-zA-Z0-9]{1,12}"))
+          throw new Exception("Arquivo do evento inválido");
+      }
+      int snooze = j.optInt("snooze", 5);
+      if (snooze < 1 || snooze > 60) throw new Exception("Soneca inválida");
+      s.offsets = Arrays.asList(0);
+      return s;
+    }
     s.work = j.optInt("work", 12);
     s.rest = j.optInt("rest", 36);
     s.duration = j.optInt("duration", 12);
@@ -90,31 +122,59 @@ public final class Store {
   public static synchronized void save(Context c, String json) throws Exception {
     JSONObject d = new JSONObject(json);
     JSONArray a = d.getJSONArray("jobs");
+    // Preserve events for older callers that only edit a work schedule or theme.
+    if (!d.has("events")) d.put("events", events(c));
+    JSONArray eventList = d.getJSONArray("events");
     Set<String> ids = new HashSet<>();
     if (a.length() > 50) throw new Exception("Limite de 50 escalas");
+    if (eventList.length() > 1000) throw new Exception("Limite de 1.000 eventos");
+    JSONArray all = new JSONArray();
     for (int i = 0; i < a.length(); i++) {
-      JSONObject j = a.getJSONObject(i);
+      if ("event".equals(a.getJSONObject(i).optString("kind")))
+        throw new Exception("Evento deve ser salvo na agenda");
+      all.put(a.getJSONObject(i));
+    }
+    for (int i = 0; i < eventList.length(); i++) {
+      JSONObject event = eventList.getJSONObject(i);
+      event.put("kind", "event");
+      event.put(
+          "message",
+          event.optString("note").substring(0, Math.min(180, event.optString("note").length())));
+      event.put(
+          "background",
+          event.optString("video", "").isEmpty()
+              ? event.optString("photo")
+              : event.optString("video"));
+      event.put("backgroundType", event.optString("video", "").isEmpty() ? "image" : "video");
+      all.put(event);
+    }
+    for (int i = 0; i < all.length(); i++) {
+      JSONObject j = all.getJSONObject(i);
       schedule(j);
+      j.remove("next");
+      j.remove("occurrence");
       String id = j.getString("id");
       if (!id.matches("[a-zA-Z0-9_-]{1,80}")
           || !ids.add(id)
           || j.optString("name").trim().isEmpty())
         throw new Exception("Nome ou identificador inválido");
     }
-    JSONArray old = jobs(c);
+    JSONArray old = entries(c);
+    d.remove("status");
+    if (!prefs(c).edit().putString("data", d.toString()).commit())
+      throw new Exception("Falha ao salvar");
     for (int i = 0; i < old.length(); i++) {
       JSONObject prev = old.getJSONObject(i);
       JSONObject replacement = null;
-      for (int k = 0; k < a.length(); k++)
-        if (a.getJSONObject(k).optString("id").equals(prev.optString("id")))
-          replacement = a.getJSONObject(k);
+      for (int k = 0; k < all.length(); k++)
+        if (all.getJSONObject(k).optString("id").equals(prev.optString("id")))
+          replacement = all.getJSONObject(k);
       prev.remove("next");
       if (replacement != null) replacement.remove("next");
       if (replacement == null || !prev.toString().equals(replacement.toString()))
         Scheduler.cancel(c, prev.getString("id"));
     }
-    if (!prefs(c).edit().putString("data", d.toString()).commit())
-      throw new Exception("Falha ao salvar");
+    AlarmService.reconcile(c);
     Scheduler.all(c);
   }
 
